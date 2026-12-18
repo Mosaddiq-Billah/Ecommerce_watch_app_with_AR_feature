@@ -14,7 +14,7 @@ other users, and try any watch on your wrist with the AR-style camera try-on.
 | **Cart & Checkout** | Quantity steppers, swipe-to-remove, promo code (`CHRONO10` = 10% off), free shipping over $2,000, address + payment form, order confirmation |
 | **Orders & Wishlist** | Persistent order history and wishlist |
 | **Selling** | "Become a seller" onboarding, boutique profile, publish/remove listings, community listings appear in Home & Explore for everyone (synced via Firestore) |
-| **Try-On (AR)** | Live camera feed with the watch rendered on top — drag, pinch and twist it onto your wrist. Falls back to an illustrated studio wrist on devices without a camera |
+| **Try-On (AR)** | Real wrist tracking: the camera stream runs through ML Kit's on-device pose detector, and a 3D-rendered watch snaps to your wrist — it follows your arm, rotates with the forearm, scales with distance and tilts in perspective. Pinch fine-tunes fit; manual drag/pinch/twist mode and an illustrated studio wrist remain as fallbacks |
 
 ### The unique bit: procedural watches
 
@@ -24,6 +24,24 @@ bezel, guilloché dial, indices, date window, chronograph subdials, strap… and
 the hands tick with the real time. Sellers don't upload photos; they **design
 their watch** (case shape, bezel, dial colors, hands, strap, complications) in
 a live-preview studio when creating a listing.
+
+### The AR engine
+
+The try-on tab (`lib/screens/try_on_screen.dart`) does markerless wrist
+tracking with **Google ML Kit pose detection** — no cloud calls, no ARCore
+dependency, works on any Android device:
+
+1. The camera preview stream (NV21) is fed frame-by-frame to the on-device
+   pose detector.
+2. The wrist, elbow and index-finger landmarks of whichever arm is most
+   visible are mapped into screen space (uniform cover-fit transform).
+3. A 3D watch (`lib/widgets/watch_3d.dart`) is anchored just above the wrist
+   crease: in-plane rotation follows the forearm direction, scale follows the
+   forearm's apparent length (refined by hand size), and the landmark depth
+   (z) pitches the dial toward or away from the camera in true perspective —
+   extruded case walls, a sliding crystal specular and a contact shadow sell
+   the depth. Exponential smoothing keeps it steady; a haptic tick fires when
+   the wrist locks.
 
 The dummy catalog (12 watches across six fictional maisons — Aurelius Genève,
 NordKapp, Meridian & Co., Hirsch & Sohn, Okamoto Seisakusho, Atelier Lumen,
