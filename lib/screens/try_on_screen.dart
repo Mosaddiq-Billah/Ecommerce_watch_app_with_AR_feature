@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
+import 'package:google_mlkit_selfie_segmentation/google_mlkit_selfie_segmentation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -11,6 +12,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/watch_3d.dart';
 import '../widgets/watch_face.dart';
+import '../widgets/watch_model_3d.dart';
 import 'product_detail_screen.dart';
 
 /// AR virtual try-on.
@@ -35,6 +37,7 @@ class _TryOnScreenState extends State<TryOnScreen>
 
   // ---- AR tracking ----
   late final PoseDetector _detector;
+  late final SelfieSegmenter _segmenter;
   bool _arMode = true;
   bool _busy = false;
   bool _locked = false;
@@ -46,6 +49,7 @@ class _TryOnScreenState extends State<TryOnScreen>
   double _wSize = 170;
   double _tilt = 0;
   double _tiltAxis = 0;
+  int _flipVotes = 0;
   Size _viewSize = Size.zero;
 
   // ---- manual mode ----
@@ -71,6 +75,10 @@ class _TryOnScreenState extends State<TryOnScreen>
         mode: PoseDetectionMode.stream,
         model: PoseDetectionModel.base,
       ),
+    );
+    _segmenter = SelfieSegmenter(
+      mode: SegmenterMode.stream,
+      enableRawSizeMask: true,
     );
     _sway = AnimationController(
         vsync: this, duration: const Duration(seconds: 6))
@@ -162,7 +170,15 @@ class _TryOnScreenState extends State<TryOnScreen>
           ? Size(img.height.toDouble(), img.width.toDouble())
           : Size(img.width.toDouble(), img.height.toDouble());
 
-      _applyPoses(poses, up);
+      // Full-body pose first (best quality); close-up forearms rarely
+      // register with the body model, so fall back to selfie segmentation,
+      // which cleanly separates the arm from the background.
+      var ok = _applyPoses(poses, up);
+      if (!ok) {
+        final mask = await _segmenter.processImage(input);
+        if (mask != null && mounted) ok = _applyMask(mask, up);
+      }
+      if (!ok) _maybeUnlock();
     } catch (e) {
       debugPrint('pose frame error: $e');
     } finally {
@@ -170,7 +186,217 @@ class _TryOnScreenState extends State<TryOnScreen>
     }
   }
 
-  void _applyPoses(List<Pose> poses, Size img) {
+  void _maybeUnlock() {
+    if (_locked &&
+        DateTime.now().difference(_lastHit) >
+            const Duration(milliseconds: 900)) {
+      setState(() => _locked = false);
+    }
+  }
+
+  /// Shared sink for both trackers: smooths and commits one measurement.
+  void _applyMeasurement(
+      Offset anchor, Offset dir, double sizeTarget, double tiltTarget) {
+    _lastHit = DateTime.now();
+
+    // Both trackers hand in a signed hand-ward direction, but a single
+    // frame can get it backwards. Keep continuity, yet accept a flip the
+    // trackers insist on for several consecutive frames.
+    var u = dir;
+    if (u.dx * _angVec.dx + u.dy * _angVec.dy < 0) {
+      _flipVotes++;
+      if (_flipVotes >= 4) {
+        _flipVotes = 0;
+        _angVec = u; // snap to the corrected orientation
+      } else {
+        u = -u;
+      }
+    } else {
+      _flipVotes = 0;
+    }
+
+    const a = 0.35;
+    final newVec = _angVec + (u - _angVec) * 0.30;
+    final wasLocked = _locked;
+    setState(() {
+      _anchor = _locked ? _anchor + (anchor - _anchor) * a : anchor;
+      _angVec = newVec.distance == 0 ? _angVec : newVec / newVec.distance;
+      _wSize = _locked ? _wSize + (sizeTarget - _wSize) * a : sizeTarget;
+      _tilt = _tilt + (tiltTarget - _tilt) * 0.3;
+      _tiltAxis = math.atan2(_angVec.dy, _angVec.dx);
+      _locked = true;
+    });
+    if (!wasLocked) HapticFeedback.mediumImpact();
+  }
+
+  /// Close-up fallback: selfie segmentation separates the arm from the
+  /// background (plain skin-tone filters confuse wood and beige walls
+  /// with skin). The mask is reduced to sample points in upright image
+  /// space and handed to the arm-fitting geometry.
+  bool _applyMask(SegmentationMask mask, Size up) {
+    if (_viewSize == Size.zero) return false;
+    final wm = mask.width, hm = mask.height;
+    final conf = mask.confidences;
+    final stepX = math.max(1, wm ~/ 80);
+    final stepY = math.max(1, hm ~/ 80);
+    final pts = <Offset>[];
+    int total = 0;
+    for (int y = 0; y < hm; y += stepY) {
+      final row = y * wm;
+      for (int x = 0; x < wm; x += stepX) {
+        total++;
+        if (conf[row + x] < 0.7) continue;
+        pts.add(Offset(
+          (x + 0.5) * up.width / wm,
+          (y + 0.5) * up.height / hm,
+        ));
+      }
+    }
+    return _fitArm(pts, total, up);
+  }
+
+  /// Fits a forearm to foreground sample points (upright image pixels):
+  /// PCA gives the limb axis, a width profile along that axis finds the
+  /// hand end (the end not touching the frame border) and the wrist (the
+  /// narrowest slice between palm and forearm). Anchors the watch there.
+  bool _fitArm(List<Offset> pts, int total, Size up) {
+    final n = pts.length;
+    // A real arm: not speckle noise, not the whole frame.
+    if (n < total * 0.04 || n > total * 0.90) return false;
+
+    double mx = 0, my = 0;
+    for (final p in pts) {
+      mx += p.dx;
+      my += p.dy;
+    }
+    mx /= n;
+    my /= n;
+    double cxx = 0, cyy = 0, cxy = 0;
+    for (final p in pts) {
+      final ex = p.dx - mx, ey = p.dy - my;
+      cxx += ex * ex;
+      cyy += ey * ey;
+      cxy += ex * ey;
+    }
+    cxx /= n;
+    cyy /= n;
+    cxy /= n;
+    final theta = 0.5 * math.atan2(2 * cxy, cxx - cyy);
+    final tr = cxx + cyy, det = cxx * cyy - cxy * cxy;
+    final disc = math.sqrt(math.max(0, tr * tr / 4 - det));
+    final l1 = tr / 2 + disc, l2 = math.max(tr / 2 - disc, 1e-9);
+
+    // If the mask is not elongated (fist pointed at the camera), keep the
+    // current direction rather than trusting a degenerate axis.
+    var u = (l1 / l2) > 1.25
+        ? Offset(math.cos(theta), math.sin(theta))
+        : _angVec;
+    final v = Offset(-u.dy, u.dx);
+
+    // Width profile in slices along the limb axis.
+    const ns = 26;
+    double tMin = double.infinity, tMax = double.negativeInfinity;
+    for (final p in pts) {
+      final t = (p.dx - mx) * u.dx + (p.dy - my) * u.dy;
+      if (t < tMin) tMin = t;
+      if (t > tMax) tMax = t;
+    }
+    final span = tMax - tMin;
+    if (span < up.longestSide * 0.12) return false;
+
+    final cnt = List<int>.filled(ns, 0);
+    final pMin = List<double>.filled(ns, double.infinity);
+    final pMax = List<double>.filled(ns, double.negativeInfinity);
+    final pSum = List<double>.filled(ns, 0);
+    final border = List<int>.filled(ns, 0);
+    final margin = up.longestSide * 0.035;
+    for (final p in pts) {
+      final t = (p.dx - mx) * u.dx + (p.dy - my) * u.dy;
+      final w = (p.dx - mx) * v.dx + (p.dy - my) * v.dy;
+      var i = ((t - tMin) / span * ns).floor();
+      if (i < 0) i = 0;
+      if (i >= ns) i = ns - 1;
+      cnt[i]++;
+      pSum[i] += w;
+      if (w < pMin[i]) pMin[i] = w;
+      if (w > pMax[i]) pMax[i] = w;
+      if (p.dx < margin ||
+          p.dy < margin ||
+          p.dx > up.width - margin ||
+          p.dy > up.height - margin) {
+        border[i]++;
+      }
+    }
+
+    // Trim noise tails off the profile.
+    final maxCnt = cnt.reduce(math.max);
+    int iLo = 0, iHi = ns - 1;
+    while (iLo < ns && cnt[iLo] < maxCnt * 0.15) {
+      iLo++;
+    }
+    while (iHi >= 0 && cnt[iHi] < maxCnt * 0.15) {
+      iHi--;
+    }
+    if (iHi - iLo < 6) return false;
+
+    // The forearm enters from a frame edge, so the end with the least
+    // border contact is the hand.
+    double borderFrac(int from, int to) {
+      int c = 0, b = 0;
+      for (int i = from; i <= to; i++) {
+        c += cnt[i];
+        b += border[i];
+      }
+      return c == 0 ? 1.0 : b / c;
+    }
+
+    final handAtHi =
+        borderFrac(iHi - 2, iHi) < borderFrac(iLo, iLo + 2);
+
+    // Wrist: the narrowest slice 15%-60% of the limb inward from the
+    // hand end (skips the fingers and palm).
+    final limb = iHi - iLo;
+    int wi = -1;
+    double wristW = double.infinity;
+    for (int k = (limb * 0.15).round(); k <= (limb * 0.60).round(); k++) {
+      final i = handAtHi ? iHi - k : iLo + k;
+      if (i < iLo || i > iHi || cnt[i] == 0) continue;
+      final wWidth = pMax[i] - pMin[i];
+      if (wWidth < wristW) {
+        wristW = wWidth;
+        wi = i;
+      }
+    }
+    if (wi < 0 || !wristW.isFinite) return false;
+
+    // Wrist center: point on the axis plus the lateral offset of that
+    // slice (the axis line can run off-center on a bent arm).
+    final tW = tMin + (wi + 0.5) / ns * span;
+    final lat = pSum[wi] / cnt[wi];
+    final wristUp = Offset(
+      mx + u.dx * tW + v.dx * lat,
+      my + u.dy * tW + v.dy * lat,
+    );
+    final dir = handAtHi ? u : -u;
+
+    // Cover-fit mapping to screen.
+    final s = math.max(
+        _viewSize.width / up.width, _viewSize.height / up.height);
+    final wristScreen = Offset(
+      (wristUp.dx - up.width / 2) * s + _viewSize.width / 2,
+      (wristUp.dy - up.height / 2) * s + _viewSize.height / 2,
+    );
+    final wristWScreen = wristW * s;
+    // The watch head sits a touch up the forearm from the wrist crease,
+    // and its case diameter is a bit under the wrist width.
+    final anchor = wristScreen - dir * (wristWScreen * 0.26);
+    final size = (wristWScreen * 0.60).clamp(96.0, 330.0);
+
+    _applyMeasurement(anchor, dir, size, 0.16);
+    return true;
+  }
+
+  bool _applyPoses(List<Pose> poses, Size img) {
     PoseLandmark? wrist, elbow, index;
     double best = 0.45; // likelihood floor
     for (final pose in poses) {
@@ -193,15 +419,9 @@ class _TryOnScreenState extends State<TryOnScreen>
       }
     }
 
-    final now = DateTime.now();
     if (wrist == null || elbow == null || _viewSize == Size.zero) {
-      if (_locked &&
-          now.difference(_lastHit) > const Duration(milliseconds: 900)) {
-        setState(() => _locked = false);
-      }
-      return;
+      return false;
     }
-    _lastHit = now;
 
     // Uniform cover-fit mapping from upright image space to the view.
     final s = math.max(_viewSize.width / img.width,
@@ -215,11 +435,11 @@ class _TryOnScreenState extends State<TryOnScreen>
     final eS = map(elbow);
     final fore = wS - eS; // elbow -> wrist, points toward the hand
     final len = fore.distance;
-    if (len < 24) return;
+    if (len < 24) return false;
 
     final u = fore / len;
     // The watch head sits a touch up the forearm from the wrist crease.
-    var anchor = wS - u * (len * 0.12);
+    final anchor = wS - u * (len * 0.12);
     // Hand size refines the scale when the index finger is visible.
     double target = len * 0.46;
     if (index != null && index.likelihood > 0.4) {
@@ -232,21 +452,8 @@ class _TryOnScreenState extends State<TryOnScreen>
     final dz = (wrist.z - elbow.z) / zRange * s * 900;
     final tilt = math.atan2(dz, len).clamp(-0.55, 0.55);
 
-    // Exponential smoothing keeps it steady without feeling laggy.
-    const a = 0.35;
-    Offset lerpO(Offset o, Offset n) => o + (n - o) * a;
-    final newVec = _angVec + (u - _angVec) * 0.30;
-
-    final wasLocked = _locked;
-    setState(() {
-      _anchor = _locked ? lerpO(_anchor, anchor) : anchor;
-      _angVec = newVec.distance == 0 ? _angVec : newVec / newVec.distance;
-      _wSize = _locked ? _wSize + (target - _wSize) * a : target;
-      _tilt = _tilt + (tilt - _tilt) * 0.3;
-      _tiltAxis = math.atan2(_angVec.dy, _angVec.dx);
-      _locked = true;
-    });
-    if (!wasLocked) HapticFeedback.mediumImpact();
+    _applyMeasurement(anchor, u, target, tilt);
+    return true;
   }
 
   // ---------------- lifecycle ----------------
@@ -277,6 +484,7 @@ class _TryOnScreenState extends State<TryOnScreen>
     _stopStream();
     _camera?.dispose();
     _detector.close();
+    _segmenter.close();
     super.dispose();
   }
 
@@ -382,8 +590,8 @@ class _TryOnScreenState extends State<TryOnScreen>
                                 animation: _sway,
                                 builder: (_, _) {
                                   final t = _sway.value * 2 * math.pi;
-                                  return Watch3D(
-                                    style: selected.style,
+                                  return _watchWidget(
+                                    selected,
                                     size: 170,
                                     rotation: _rotation,
                                     tilt: 0.22 * math.sin(t),
@@ -515,7 +723,10 @@ class _TryOnScreenState extends State<TryOnScreen>
   List<Widget> _buildArWatch(dynamic selected) {
     final size = _wSize * _userScale;
     final h = size * 1.45;
-    final rot = _tiltAxis + math.pi / 2; // strap along the forearm
+    // A watch wraps the wrist like a bracelet: strap ACROSS the forearm
+    // (it disappears around the wrist's sides) and crown (+X of the
+    // model) pointing along the forearm toward the hand.
+    final rot = _tiltAxis;
 
     if (!_locked) {
       // Searching: watch hovers mid-frame with a slow 3D sway.
@@ -527,8 +738,8 @@ class _TryOnScreenState extends State<TryOnScreen>
               final t = _sway.value * 2 * math.pi;
               return Opacity(
                 opacity: 0.55,
-                child: Watch3D(
-                  style: selected.style,
+                child: _watchWidget(
+                  selected,
                   size: 150,
                   tilt: 0.25 * math.sin(t),
                   tiltAxisAngle: t * 0.4,
@@ -553,26 +764,60 @@ class _TryOnScreenState extends State<TryOnScreen>
       ];
     }
 
+    final box = _is3d(selected)
+        ? WatchModel3D.boxFor(size)
+        : Size(size * 1.3, h * 1.12);
     return [
-      AnimatedPositioned(
-        duration: const Duration(milliseconds: 60),
-        left: _anchor.dx - size * 0.65,
-        top: _anchor.dy - h * 0.56,
-        width: size * 1.3,
-        height: h * 1.12,
+      Positioned(
+        left: _anchor.dx - box.width / 2,
+        top: _anchor.dy - box.height / 2,
+        width: box.width,
+        height: box.height,
         child: IgnorePointer(
-          child: Watch3D(
-            style: selected.style,
+          child: _watchWidget(
+            selected,
             size: size,
             rotation: rot,
             tilt: _tilt,
-            // Pitch about the axis perpendicular to the forearm, so the
-            // dial tips toward the camera as the arm points into the frame.
+            // Pitch about the axis across the forearm, so the dial tips
+            // toward the camera as the arm points into the frame.
             tiltAxisAngle: _tiltAxis + math.pi / 2,
           ),
         ),
       ),
     ];
+  }
+
+  /// The flagship gets the full polygon-mesh 3D model; the rest of the
+  /// catalog uses the lighter perspective renderer.
+  bool _is3d(dynamic selected) => selected.id == 'cv-001';
+
+  Widget _watchWidget(
+    dynamic selected, {
+    required double size,
+    double rotation = 0,
+    double tilt = 0,
+    double tiltAxisAngle = 0,
+    bool castShadow = true,
+  }) {
+    if (_is3d(selected)) {
+      return WatchModel3D(
+        style: selected.style,
+        size: size,
+        rotation: rotation,
+        tilt: tilt,
+        tiltAxisAngle: tiltAxisAngle,
+        castShadow: castShadow,
+      );
+    }
+    return Watch3D(
+      style: selected.style,
+      size: size,
+      rotation: rotation,
+      tilt: tilt,
+      tiltAxisAngle: tiltAxisAngle,
+      castShadow: castShadow,
+    );
   }
 
   Widget _buildHud() {
