@@ -30,7 +30,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final _search = TextEditingController();
   WatchCategory? _category;
   SortMode _sort = SortMode.relevance;
-  RangeValues _priceRange = const RangeValues(0, 25000);
+  RangeValues _priceRange = const RangeValues(0, 10000);
   bool _communityOnly = false;
 
   @override
@@ -232,7 +232,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 RangeSlider(
                   values: range,
                   min: 0,
-                  max: 25000,
+                  max: 10000,
                   divisions: 50,
                   onChanged: (v) => setSheet(() => range = v),
                 ),

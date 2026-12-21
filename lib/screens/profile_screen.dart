@@ -161,17 +161,19 @@ class ProfileScreen extends StatelessWidget {
             _tile(
               context,
               icon: Icons.verified_user_outlined,
-              title: 'Authenticity guarantee',
-              subtitle: 'Every watch is inspected before dispatch',
+              title: 'Asli Passport',
+              subtitle: 'NFC chip + engraved serial on every watch',
               onTap: () => showAboutDialog(
                 context: context,
-                applicationName: 'ChronoVault',
+                applicationName: 'LAMHA',
                 applicationVersion: '1.0.0',
                 children: const [
                   Text(
-                    'Each timepiece sold through ChronoVault — including '
-                    'community listings — passes a 12-point inspection by a '
-                    'certified watchmaker before dispatch.',
+                    'Ghari nahi, woh lamha dein — don\'t give a watch, give '
+                    'the moment. Every LAMHA carries an Asli Passport: an '
+                    'NFC chip and engraved serial. Tap a phone to see it is '
+                    'real. Free engraving, a hand-stitched Sialkot strap '
+                    'and an indigo keepsake box with every order.',
                   ),
                 ],
               ),

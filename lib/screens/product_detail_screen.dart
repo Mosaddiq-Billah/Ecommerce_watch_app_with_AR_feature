@@ -277,7 +277,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 child: ElevatedButton(
                   onPressed: () {
                     app.addToCart(watch.id, qty: _qty);
-                    showCvSnack(context, 'Added to your vault bag',
+                    showCvSnack(context, 'Added to your bag',
                         icon: Icons.shopping_bag_rounded);
                   },
                   onLongPress: () {

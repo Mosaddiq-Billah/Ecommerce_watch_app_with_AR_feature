@@ -34,7 +34,7 @@ class WelcomeScreen extends StatelessWidget {
               ),
               const Spacer(),
               GoldText(
-                'Own the Moment',
+                'Own Your Time',
                 textAlign: TextAlign.center,
                 style: Theme.of(context)
                     .textTheme
@@ -43,8 +43,9 @@ class WelcomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               const Text(
-                'Discover, collect and trade exceptional timepieces — '
-                'from grand maisons to independent makers in our community.',
+                'LAMHA — timeless moments. Original Pakistani watches, '
+                'none above Rs 7,000, each with free engraving and an '
+                'Asli Passport. See it on your wrist before it is yours.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: CvColors.fog, height: 1.5),
               ),

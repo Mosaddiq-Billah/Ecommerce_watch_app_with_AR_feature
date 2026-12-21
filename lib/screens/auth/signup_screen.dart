@@ -64,11 +64,11 @@ class _SignupScreenState extends State<SignupScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Join the vault',
+                Text('Join LAMHA',
                     style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 8),
                 const Text(
-                    'Buy from grand maisons — or open your own boutique.',
+                    'Buy original Pakistani watches — or open your own shop.',
                     style: TextStyle(color: CvColors.fog)),
                 if (!auth.firebaseReady) ...[
                   const SizedBox(height: 16),

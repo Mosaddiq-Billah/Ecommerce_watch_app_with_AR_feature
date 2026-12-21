@@ -15,14 +15,13 @@ Future<void> main() async {
   final appState = AppState(auth);
   await appState.load();
 
-  runApp(ChronoVaultApp(auth: auth, appState: appState));
+  runApp(LamhaApp(auth: auth, appState: appState));
 }
 
-class ChronoVaultApp extends StatelessWidget {
+class LamhaApp extends StatelessWidget {
   final AuthService auth;
   final AppState appState;
-  const ChronoVaultApp(
-      {super.key, required this.auth, required this.appState});
+  const LamhaApp({super.key, required this.auth, required this.appState});
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +31,7 @@ class ChronoVaultApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: appState),
       ],
       child: MaterialApp(
-        title: 'ChronoVault',
+        title: 'LAMHA',
         debugShowCheckedModeBanner: false,
         theme: CvTheme.dark(),
         home: const SplashScreen(),

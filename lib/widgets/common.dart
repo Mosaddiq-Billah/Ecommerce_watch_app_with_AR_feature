@@ -9,7 +9,7 @@ import '../theme.dart';
 import 'watch_face.dart';
 
 final NumberFormat money =
-    NumberFormat.currency(symbol: r'$', decimalDigits: 0);
+    NumberFormat.currency(symbol: 'Rs ', decimalDigits: 0);
 
 class SectionHeader extends StatelessWidget {
   final String title;

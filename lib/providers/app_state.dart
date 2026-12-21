@@ -56,13 +56,14 @@ class AppState extends ChangeNotifier {
 
   double get cartSubtotal =>
       cartItems.fold(0.0, (acc, item) => acc + item.total);
+  // Free delivery above Rs 5,000; flat Rs 199 otherwise.
   double get shippingFee => cartSubtotal == 0
       ? 0
-      : cartSubtotal > 2000
+      : cartSubtotal > 5000
           ? 0
-          : 49;
+          : 199;
   double get promoDiscount =>
-      _promoCode.toUpperCase() == 'CHRONO10' ? cartSubtotal * 0.10 : 0;
+      _promoCode.toUpperCase() == 'LAMHA10' ? cartSubtotal * 0.10 : 0;
   String get promoCode => _promoCode;
   double get cartTotal => cartSubtotal + shippingFee - promoDiscount;
 
@@ -85,7 +86,7 @@ class AppState extends ChangeNotifier {
   void removeFromCart(String id) => setCartQty(id, 0);
 
   bool applyPromo(String code) {
-    final valid = code.toUpperCase() == 'CHRONO10';
+    final valid = code.toUpperCase() == 'LAMHA10';
     _promoCode = valid ? code : '';
     notifyListeners();
     return valid;

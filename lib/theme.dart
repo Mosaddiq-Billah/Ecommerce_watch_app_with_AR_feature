@@ -1,24 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// ChronoVault design language: deep obsidian surfaces, champagne-gold
-/// accents, serif display type. Built once, used everywhere.
+/// LAMHA design language — "Gold on Black" from Catalogue Vol. I:
+/// black #0E0E0D fading from charcoal, core gold #C7A25B, a shifting
+/// antique-to-champagne gold like light on a polished case, and a
+/// quieter taupe for taglines. Serif display type. Built once, used
+/// everywhere.
 class CvColors {
-  static const Color obsidian = Color(0xFF0B0C10); // scaffold
-  static const Color graphite = Color(0xFF14161C); // cards
-  static const Color slate = Color(0xFF1E2129); // elevated cards / fields
-  static const Color line = Color(0xFF2A2E38); // hairline borders
-  static const Color gold = Color(0xFFC9A961); // primary accent
-  static const Color goldBright = Color(0xFFE8CD8A);
-  static const Color champagne = Color(0xFFF3E5C3);
+  static const Color obsidian = Color(0xFF0E0E0D); // Black — scaffold
+  static const Color graphite = Color(0xFF1A1A18); // cards
+  static const Color slate = Color(0xFF262626); // Charcoal — fields
+  static const Color line = Color(0xFF34332E); // hairline borders
+  static const Color gold = Color(0xFFC7A25B); // Gold — core accent
+  static const Color goldBright = Color(0xFFDCBC6F); // Soft Gold
+  static const Color champagne = Color(0xFFEFDD9F); // Champagne
   static const Color ivory = Color(0xFFF5F2EA); // primary text
-  static const Color fog = Color(0xFF9AA0AC); // secondary text
+  static const Color fog = Color(0xFFB1A78B); // Tagline Taupe — secondary
   static const Color emerald = Color(0xFF3DAE7D); // success / price up
   static const Color ruby = Color(0xFFE05A5A); // errors / sale
   static const Color azure = Color(0xFF5B8DEF); // info
 
+  // Antique Gold -> Champagne -> Antique Gold: the shifting gold that
+  // copies the way polished metal catches light on a real watch case.
   static const LinearGradient goldSweep = LinearGradient(
-    colors: [Color(0xFFB08D3F), Color(0xFFE8CD8A), Color(0xFFB08D3F)],
+    colors: [Color(0xFF997C52), Color(0xFFEFDD9F), Color(0xFF997C52)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -157,7 +162,7 @@ class CvTheme {
         activeTrackColor: CvColors.gold,
         inactiveTrackColor: CvColors.line,
         thumbColor: CvColors.goldBright,
-        overlayColor: Color(0x33C9A961),
+        overlayColor: Color(0x33C7A25B),
       ),
       progressIndicatorTheme:
           const ProgressIndicatorThemeData(color: CvColors.gold),

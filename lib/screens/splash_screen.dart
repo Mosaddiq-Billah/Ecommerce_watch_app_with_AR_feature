@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../models/watch.dart';
 import '../services/auth_service.dart';
 import '../theme.dart';
-import '../widgets/watch_face.dart';
+import '../widgets/lamha_logo.dart';
 import 'auth/welcome_screen.dart';
 import 'shell.dart';
 
@@ -59,30 +58,26 @@ class _SplashScreenState extends State<SplashScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const WatchFace(
-                  style: WatchStyle(
-                    dialColorCenter: Color(0xFF1C2230),
-                    dialColorEdge: Color(0xFF0A0D14),
-                    indexStyle: IndexStyle.roman,
-                    guillocheDial: true,
-                    hasDate: false,
-                  ),
-                  size: 150,
-                  showStrap: false,
-                ),
-                const SizedBox(height: 32),
+                const LamhaLogo(width: 230),
+                const SizedBox(height: 30),
                 GoldText(
-                  'ChronoVault',
-                  style: Theme.of(context)
-                      .textTheme
-                      .displaySmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  'LAMHA',
+                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                      fontWeight: FontWeight.w700, letterSpacing: 10),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 const Text(
-                  'C U R A T E D   T I M E P I E C E S',
+                  'T I M E L E S S   M O M E N T S',
                   style: TextStyle(
                       color: CvColors.fog, fontSize: 11, letterSpacing: 3),
+                ),
+                const SizedBox(height: 18),
+                const Text(
+                  'Own your time',
+                  style: TextStyle(
+                      color: CvColors.fog,
+                      fontSize: 12,
+                      fontStyle: FontStyle.italic),
                 ),
               ],
             ),

@@ -52,7 +52,7 @@ class _BecomeSellerScreenState extends State<BecomeSellerScreen> {
       (Icons.design_services_rounded, 'Studio-grade listings',
           'Design a live product render — no photography needed.'),
       (Icons.verified_user_outlined, 'Trust built in',
-          'ChronoVault inspects and escrows every community sale.'),
+          'LAMHA inspects and escrows every community sale.'),
       (Icons.payments_outlined, 'Fair fees',
           'A flat 5% on completed sales. No listing fees, ever.'),
     ];

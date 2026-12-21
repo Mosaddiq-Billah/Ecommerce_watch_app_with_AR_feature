@@ -191,7 +191,7 @@ class _CartScreenState extends State<CartScreen> {
                   child: TextField(
                     controller: _promo,
                     decoration: const InputDecoration(
-                      hintText: 'Promo code (try CHRONO10)',
+                      hintText: 'Promo code (try LAMHA10)',
                       prefixIcon: Icon(Icons.local_offer_outlined),
                       contentPadding:
                           EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -220,7 +220,7 @@ class _CartScreenState extends State<CartScreen> {
             _row('Shipping',
                 app.shippingFee == 0 ? 'Free' : money.format(app.shippingFee)),
             if (app.promoDiscount > 0)
-              _row('Promo (CHRONO10)', '-${money.format(app.promoDiscount)}',
+              _row('Promo (LAMHA10)', '-${money.format(app.promoDiscount)}',
                   color: CvColors.emerald),
             const Divider(height: 22),
             _row('Total', money.format(app.cartTotal), bold: true),

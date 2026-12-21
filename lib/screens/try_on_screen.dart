@@ -703,7 +703,7 @@ class _TryOnScreenState extends State<TryOnScreen>
                           ),
                           onPressed: () {
                             context.read<AppState>().addToCart(selected.id);
-                            showCvSnack(context, 'Added to your vault bag',
+                            showCvSnack(context, 'Added to your bag',
                                 icon: Icons.shopping_bag_rounded);
                           },
                           child: const Text('ADD'),
@@ -790,7 +790,7 @@ class _TryOnScreenState extends State<TryOnScreen>
 
   /// The flagship gets the full polygon-mesh 3D model; the rest of the
   /// catalog uses the lighter perspective renderer.
-  bool _is3d(dynamic selected) => selected.id == 'cv-001';
+  bool _is3d(dynamic selected) => selected.id == 'lm-001';
 
   Widget _watchWidget(
     dynamic selected, {

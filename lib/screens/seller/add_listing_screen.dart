@@ -324,7 +324,7 @@ class _AddListingScreenState extends State<AddListingScreen> {
                       controller: _price,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                          labelText: 'Price (USD)', prefixText: r'$ '),
+                          labelText: 'Price (PKR)', prefixText: 'Rs '),
                       validator: (v) {
                         final p = double.tryParse(v?.trim() ?? '');
                         return (p == null || p <= 0)

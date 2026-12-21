@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/watch.dart';
 
-/// Procedurally rendered timepiece. Every product in ChronoVault is drawn
+/// Procedurally rendered timepiece. Every product in LAMHA is drawn
 /// live — case, bezel, dial, indices and real ticking hands — from its
 /// [WatchStyle] DNA. No stock photos, works offline, scales to any size.
 class WatchFace extends StatefulWidget {

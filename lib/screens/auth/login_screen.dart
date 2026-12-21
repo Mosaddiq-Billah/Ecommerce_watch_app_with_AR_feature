@@ -60,7 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 Text('Welcome back',
                     style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 8),
-                const Text('Your vault is waiting.',
+                const Text('Apna waqt, apne naam.',
                     style: TextStyle(color: CvColors.fog)),
                 if (!auth.firebaseReady) ...[
                   const SizedBox(height: 16),
@@ -112,7 +112,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: () => Navigator.of(context).pushReplacement(
                         MaterialPageRoute(
                             builder: (_) => const SignupScreen())),
-                    child: const Text("New to ChronoVault? Create an account"),
+                    child: const Text('New to LAMHA? Create an account'),
                   ),
                 ),
               ],
